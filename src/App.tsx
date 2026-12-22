@@ -8,6 +8,7 @@ import { GuidePage } from './components/GuidePage';
 import { HelpDialog } from './components/HelpDialog';
 import { Home } from './components/Home';
 import { BrandMark, Icon, type IconName } from './components/Icons';
+import { PiPage } from './components/PiPage';
 import { PartsPanel } from './components/PartsPanel';
 import { PredictDialog } from './components/PredictDialog';
 import { RunBar, Stage } from './components/Stage';
@@ -146,11 +147,12 @@ export function App() {
   const chosen = { '--wl': widths.left ? `${widths.left}px` : undefined, '--wr': widths.right ? `${widths.right}px` : undefined } as CSSProperties;
   useEffect(() => {
     const c = chapterOf(chapter);
-    document.title = page === 'home' ? HOME_TITLE : page === 'boards' ? 'Compare boards · Embedly' : page === 'guide' ? `${c ? `${c.title} · ` : ''}Guide · Embedly` : `${mission.title} · ${mission.place} · Embedly`;
+    document.title = page === 'home' ? HOME_TITLE : page === 'boards' ? 'Compare boards · Embedly' : page === 'pi' ? 'Learn the board: Raspberry Pi 5 · Embedly' : page === 'guide' ? `${c ? `${c.title} · ` : ''}Guide · Embedly` : `${mission.title} · ${mission.place} · Embedly`;
   }, [page, chapter, board, mission]);
   if (page === 'home') return <Home />;
   if (page === 'guide') return <GuidePage />;
   if (page === 'boards') return <BoardsPage />;
+  if (page === 'pi') return <PiPage />;
   return (
     <div className="app">
       <a className="skip" href="#bench" onClick={e => { e.preventDefault(); document.getElementById('bench')?.focus(); }}>Skip to the bench</a>

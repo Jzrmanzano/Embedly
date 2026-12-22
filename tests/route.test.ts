@@ -28,6 +28,10 @@ test('#boards is the board comparison', () => {
   assert.deepEqual(parseHash('#boards/uno'), { page: 'lab', board: null, mission: null }, 'it has no sub-pages');
 });
 
+test('#pi is the Raspberry Pi lesson', () => {
+  assert.deepEqual(parseHash('#pi'), { page: 'pi' });
+});
+
 test('a mission hash opens the lab with that board and mission', () => {
   assert.deepEqual(parseHash('#uno-tour'), { page: 'lab', board: 'uno', mission: 'tour' });
   assert.deepEqual(parseHash('esp32-beacon'), { page: 'lab', board: 'esp32', mission: 'beacon' });

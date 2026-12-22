@@ -303,6 +303,8 @@ Colour tokens in `src/styles.css` give a **paper-and-pegboard** light theme and 
 
 The 3D bench is drawn like an illustration (`src/scene/world.ts`): toon-shaded solids with an ink outline, ink lines along every hard edge (merged so each part costs a draw call or two), and soft shadows on the table, warm on paper and black on the chalkboard. The shadows come from a light of their own behind and to the right, so they fall in front of things where the camera sees them. The parts are modelled to read as the real ones:
 
+The **Uno, the ESP32 and the Raspberry Pi 5** are the exception: they are detailed models at real size (`src/assets/boards/*.glb`, set up in `src/scene/boardModel.ts`), in plain matte colours with thin lines along their edges. Each clickable part is a group in the model named by its id in `src/data/boards.ts`, and its label sits just above it, so a label moves with its part. `tests/boardmodels.test.ts` checks that every labelled part is there.
+
 | Part | Detail |
 |---|---|
 | 🔌 Jumper wire | Dupont housing on each end, with a collar in the wire's colour |
@@ -412,6 +414,12 @@ All five stand on one line at the same scale, each with its length marked under 
 
 ---
 
+### 🍓 Learn the board: Raspberry Pi 5
+
+`#pi` (`src/components/PiPage.tsx`) is a lesson on a page of its own. A Raspberry Pi runs an operating system instead of a sketch, so it has no missions and is not on the bench. **Make it run** has the student connect a microSD card, a screen, a keyboard and mouse, and the power, in any order, and shows which part is at work in each step of starting up. Leave the card out and it stops there; pull the power while it runs and it says why not to. **The parts** says what each of the 20 parts is and what it does to make the board run.
+
+The words are in `src/data/pi.ts`, what can happen is in `src/state/pi.ts` (tested in `tests/pi.test.ts`), and the 3D view is `src/scene/PiScene.tsx`. The start-up sequence is simplified and nothing is emulated.
+
 ## 🧩 Adding a mission
 
 Add an object to a board's list in `src/data/missions.ts`. It needs:
@@ -502,7 +510,8 @@ Then `npm test` proves that:
 
 | File | What it holds |
 |---|---|
-| `src/scene/world.ts` | Builds the 3D board, breadboard and parts for a mission. |
+| `src/scene/world.ts` | Builds the 3D bench for a mission: the breadboard, the parts and the wires, with the board on it. |
+| `src/scene/boardModel.ts` | Loads the Uno and ESP32 models and sets up their colours, lights, labels and highlight. |
 | `src/scene/Bench.tsx` | The React Three Fiber scene: camera, lights, clicking, labels. |
 | `src/components/` | The panels around the 3D view. |
 | `tests/sim.test.ts` | Simulator tests. |

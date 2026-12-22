@@ -1048,3 +1048,56 @@ a.btn, a.toggle { color: var(--ink); text-decoration: none; }
 .size:hover span { background: var(--panel-2); }
 .size input:checked + span { color: var(--ink); font-weight: 700; border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .size input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+/* --- learn the board: the Raspberry Pi 5 --- */
+.pi-body { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 460px); }
+.pi-stage { position: relative; min-height: 0; background-color: var(--bench); background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 16%, transparent) 1.3px, transparent 1.8px); background-size: 24px 24px; }
+.pi-stage canvas { touch-action: none; }
+.pi-flip { position: absolute; z-index: 5; top: 12px; right: 12px; padding: 6px 14px; font-size: .92rem; background: var(--panel); }
+.pi-caption { position: absolute; z-index: 5; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; padding: 6px 16px; background: var(--panel); border: 2px solid var(--ink); border-radius: var(--r); font-size: 1rem; line-height: 1.4; text-align: center; width: max-content; max-width: calc(100% - 24px); pointer-events: none; }
+.pi-caption b { display: block; font-size: 1.1rem; }
+.hot.quiet { background: none; border-color: transparent; }   /* a dot, with its name only when it is wanted */
+.hot.quiet::after, .hot.quiet span { visibility: hidden; }
+.hot.quiet:is(:hover, :focus-visible, [aria-pressed="true"]) { z-index: 3; background: var(--panel); border-color: var(--edge); }
+.hot.quiet[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
+.hot.quiet:is(:hover, :focus-visible, [aria-pressed="true"])::after, .hot.quiet:is(:hover, :focus-visible, [aria-pressed="true"]) span { visibility: visible; }
+.hotlayer.under .hot.quiet:not([data-part="sd"], [aria-pressed="true"]) { display: none; }   /* the rest are on the other side */
+.hot.quiet { pointer-events: none; } .hot.quiet::before { pointer-events: auto; cursor: pointer; }
+.pi-lesson { min-height: 0; overflow-y: auto; outline: none; padding: 24px 24px 48px; background: var(--panel); border-left: 1px solid var(--line); }
+.pi-lesson h2 { font-size: 1.8rem; margin-bottom: 14px; }
+.pi-lesson h3 { font-size: 1.25rem; margin: 20px 0 8px; }
+.pi-lesson p { margin: 0 0 10px; }
+.pi-lesson .seg { margin-bottom: 16px; } .pi-lesson .seg button { flex: 1; }
+.pi-lesson ul, .pi-lesson ol { list-style: none; margin: 0; padding: 0; }
+.pi-small { color: var(--muted); font-size: .9rem; }
+.pi-plugs { display: grid; gap: 8px; }
+.pi-plugs button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 12px; text-align: left; background: var(--bg); border: 2px solid var(--edge); border-radius: var(--r); }
+.pi-plugs button:hover { border-color: var(--ink); }
+.pi-plugs span { flex: 1; } .pi-plugs b, .pi-plugs small { display: block; } .pi-plugs small { color: var(--muted); font-size: .86rem; line-height: 1.35; }
+.pi-plugs em { font-style: normal; font-weight: 700; font-size: .88rem; color: var(--accent); }
+.pi-plugs button[aria-pressed="true"] { border-color: var(--ok); } .pi-plugs button[aria-pressed="true"] :is(em, .icon) { color: var(--ok); }
+.pi-lesson .g-tip.warn { border-left-color: var(--warn); }
+.pi-screen { aspect-ratio: 16 / 7; display: grid; place-items: center; background: #0b0d10; color: #e6e9ef; border: 6px solid #2b3038; border-radius: 8px; font: .86rem/1.6 var(--f-mono); white-space: pre-line; text-align: center; }
+.pi-screen p { margin: 0; } .pi-screen.none { background: none; border: 2px dashed var(--edge); color: var(--muted); }
+.pi-screen.desktop { position: relative; display: flex; align-items: flex-start; gap: 18px; padding: 38px 16px 12px; background: linear-gradient(#2d5a7b, #7fa7a0); color: #fff; }
+.pi-menubar { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 10px; background: #f0f2f4; color: #1d2330; font-size: .72rem; }
+.pi-menubar i { width: 12px; height: 12px; border-radius: 3px; background: #8a94a3; } .pi-menubar span { margin-left: auto; }
+.pi-icon { font: .76rem var(--f-body); } .pi-icon b { display: block; width: 34px; height: 25px; margin: 0 auto 3px; border-radius: 4px; background: #f3c969; }
+.pi-lesson .pi-status { margin: 10px 0; font-weight: 700; } .pi-status.ok { color: var(--ok); }
+.pi-button { padding: 7px 16px; font-size: .95rem; } .pi-button:disabled { opacity: .5; }
+.pi-steps { margin-top: 16px !important; counter-reset: s; }
+.pi-steps li { counter-increment: s; border-left: 4px solid var(--line); }
+.pi-steps button { width: 100%; padding: 6px 12px; text-align: left; border: 0; background: none; color: var(--muted); }
+.pi-steps button:hover { background: var(--panel-2); }
+.pi-steps b, .pi-steps span { display: block; } .pi-steps b::before { content: counter(s) ". "; } .pi-steps span { font-size: .9rem; line-height: 1.4; }
+.pi-steps .done { border-color: var(--ok); } .pi-steps .done b { color: var(--ink); }
+.pi-steps .now { border-color: var(--accent); background: var(--panel-2); } .pi-steps .now button { color: var(--ink); }
+.pi-steps .stuck { border-color: var(--warn); }
+.pi-group ul { border-top: 1px solid var(--line); }
+.pi-group li { border-bottom: 1px solid var(--line); }
+.pi-group li > button { width: 100%; padding: 8px 10px; text-align: left; border: 0; background: none; }
+.pi-group li > button:hover, .pi-group li.on > button { background: var(--panel-2); }
+.pi-group li.on > button { box-shadow: inset 4px 0 0 var(--accent); }
+.pi-group li > div { padding: 8px 12px 6px 14px; }
+.board-card.pi-card { grid-column: 1 / -1; }
+@media (max-width: 900px) { .pi-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(220px, 40vh) minmax(0, 1fr); } .pi-lesson { border-left: 0; border-top: 1px solid var(--line); padding: 18px 16px 40px; } }

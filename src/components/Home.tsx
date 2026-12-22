@@ -130,6 +130,7 @@ export function Home() {
           <JumpLink to="boards-section">Missions</JumpLink>
           <JumpLink to="templates">Templates</JumpLink>
           <a href="#boards">Compare boards</a>
+          <a href="#pi">Raspberry Pi</a>
           <a href="#guide">Guide</a>
           <ThemeToggle />
           <a className="cta small" href="#uno-tour">Open the lab</a>
@@ -201,6 +202,11 @@ export function Home() {
                 </article>
               );
             })}
+            <article className="board-card pi-card">
+              <h3>Raspberry Pi 5</h3>
+              <p>Not a microcontroller but a whole small computer. Learn what every part does, then connect it up and make it run.</p>
+              <a className="cta" href="#pi">Learn the board</a>
+            </article>
           </div>
         </section>
         <TemplateList />

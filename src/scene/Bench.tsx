@@ -28,8 +28,8 @@ function pickOf(o: T.Object3D | null): string | null {
   return null;
 }
 
-/** Everything inside the canvas: lights, camera rig and the bench for the open lesson. Part labels are plain buttons placed in `labelLayer`, a div lying over the canvas. */
-export function Bench({ labelLayer }: { labelLayer: RefObject<HTMLDivElement | null> }) {
+/** Everything inside the canvas: lights, camera rig and the bench for the open lesson. Part labels are plain buttons placed in `labelLayer`, a div lying over the canvas. `model` is the open board's model. */
+export function Bench({ labelLayer, model }: { labelLayer: RefObject<HTMLDivElement | null>; model: T.Object3D }) {
   const gl = useThree(s => s.gl), size = useThree(s => s.size);
   const camera = useThree(s => s.camera) as T.OrthographicCamera;
   const board = useLab(s => s.board), hot = useLab(s => s.hot), showParts = useLab(s => !!missionOf(s).showParts);
@@ -52,8 +52,8 @@ export function Bench({ labelLayer }: { labelLayer: RefObject<HTMLDivElement | n
   const labelEls = useRef<HTMLButtonElement[]>([]);
 
   const world = useMemo(
-    () => buildWorld({ board, parts: showParts ? BOARDS[board].parts : null, info: ITEM_INFO }, gl.capabilities.getMaxAnisotropy()),
-    [board, showParts, gl],
+    () => buildWorld({ board, parts: showParts ? BOARDS[board].parts : null, info: ITEM_INFO }, gl.capabilities.getMaxAnisotropy(), model),
+    [board, showParts, gl, model],
   );
   useEffect(() => () => world.dispose(), [world]);
 
