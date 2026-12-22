@@ -16,7 +16,7 @@ import { Phone } from './Phone';
 import { Pinout } from './Pinout';
 
 /** The 3D view and three.js come in their own file, fetched when the bench first shows. */
-const loadScene = () => import('../scene/Scene');
+const loadScene = () => import('../scene/Scene').then(m => { m.forgetFailedBoards(); return m; });
 
 /** The 3D view, loaded on demand. If it crashes or cannot load, a message takes its place and everything else on the bench keeps working. */
 function Scene3D({ labelLayer }: { labelLayer: RefObject<HTMLDivElement | null> }) {

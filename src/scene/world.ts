@@ -1,14 +1,15 @@
 /* Builds the 3D bench for one lesson: the board, the breadboard and the wired parts.
-   Everything is modelled in millimetres from toon-shaded solids with an ink outline. */
+   Everything but the board is modelled in millimetres from toon-shaded solids with an ink outline. */
 import * as T from 'three';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
-import { ESP_FAR, ESP_HOLES, ESP_NEAR } from '../data/boards';
+import { ESP_HOLES } from '../data/boards';
 import { bands, ohmsLabel } from '../data/resistor';
 import { COLS as LCD_COLS, DARK_LCD, LCD_PINS, type LcdView } from '../sim/lcd';
-import { BB_DEPTH, BB_HEIGHT, bbLength, CANDLE_REACH, colX, LCD_AT, PAD_AT, placeOf, plantPlace, probeAt, RAILZ, ROWZ, SERVO_REACH, soilPinXZ, tableLayout, UNO_AT, UNO_HEADERS, wallZ } from '../state/table';
+import { BB_DEPTH, BB_HEIGHT, bbLength, CANDLE_REACH, colX, LCD_AT, PAD_AT, PITCH, placeOf, plantPlace, probeAt, RAILZ, ROWZ, SERVO_REACH, soilPinXZ, tableLayout, UNO_AT, UNO_HEADERS, UNO_SIZE, wallZ } from '../state/table';
 import { BREADBOARD_COLS, breadboardName, itemId, kindOf, MAIN_COLS, SOIL_PINS, soilPoint, type BoardId, type BreadboardSize, type Info, type Item, type RowModule, type SoilItem } from '../types';
+import { buildBoard, type BoardModel } from './boardModel';
 
 export interface WorldSpec {
   board: BoardId;
@@ -57,10 +58,7 @@ interface Pen {
   rect(x: number, z: number, w: number, d: number, color: string, fill?: boolean): void;
   dot(x: number, z: number, r: number, color: string): void;
 }
-interface BuiltBoard {
-  group: T.Group; parts: Record<string, T.Group>; hot: Record<string, Vec>; anchors: Record<string, Vec>;
-  W: number; D: number; setLed(v: number): void; usbAt: Vec; plug: Vec;
-}
+interface BuiltBoard extends BoardModel { anchors: Record<string, Vec>; usbAt: Vec; plug: Vec }
 /** A part as built. `more` holds the setters of a part with more than one on-screen value, by what follows its id (":y", ":sw"). */
 interface Made { g: T.Group; set?: (v: number) => void; more?: Record<string, (v: number) => void>; top?: T.Vector3; burn?: () => void; lcd?: (v: LcdView) => void }
 
@@ -111,9 +109,10 @@ function bendPath(pts: T.Vector3[], round = 0.9): T.Curve<T.Vector3> {
   return path;
 }
 
-export function buildWorld(spec: WorldSpec, anisotropy: number): World {
+/** `model` is the board's model. */
+export function buildWorld(spec: WorldSpec, anisotropy: number, model: T.Object3D): World {
   const world = new T.Group();
-  const devs: Record<string, (v: number) => void> = {}, groups: Record<string, T.Group> = {};
+  const devs: Record<string, (v: number) => void> = {}, groups: Record<string, T.Object3D> = {};
   const hots: Hot[] = [], itemAnim: ((t: number) => void)[] = [];
   let uno: BuiltBoard | null = null, bb: T.Group | null = null, padPos: T.Vector3 | null = null, lcdPos: T.Vector3 | null = null, plantAt: { x: number; z: number } | null = null, lit: T.MeshBasicMaterial[] = [];
   /** The second breadboard on the bench now, if there is one, and each size of it once built. */
@@ -217,104 +216,13 @@ export function buildWorld(spec: WorldSpec, anisotropy: number): World {
     const m = new T.Mesh(new T.PlaneGeometry(W, D), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(cx, y, cz); m.raycast = () => {}; g.add(m);
   }
-  function kit(W: number, D: number) {   // helpers for building a board in its own millimetre grid: x left to right, z far to near, y up from the PCB top
-    const root = new T.Group(), parts: Record<string, T.Group> = {}, hot: Record<string, Vec> = {}, X = (x: number) => x - W / 2, Z = (z: number) => z - D / 2;
-    return {
-      root, parts, hot, X, Z,
-      P(id: string | null) { const g = new T.Group(); if (id) { g.userData.pick = id; parts[id] = g; } root.add(g); return g; },
-      bx: (g: T.Object3D, x: number, z: number, w: number, d: number, h: number, c: number, o: Opt = {}) => box(g, X(x), o.y || 0, Z(z), w, h, d, c, o),
-      cy: (g: T.Object3D, x: number, z: number, r: number, h: number, c: number, o: Opt = {}) => cyl(g, X(x), o.y || 0, Z(z), r, h, c, o),
-      H(id: string, x: number, z: number, y: number) { hot[id] = [X(x), y, Z(z)]; },
-    };
-  }
 
-  /* --- Arduino Uno --- */
-  function buildUno(): BuiltBoard {
-    const W = 68.6, D = 53.4, K = kit(W, D), { P, bx, cy, H } = K, anchors: Record<string, Vec> = {};
-    let g = P(null);
-    bx(g, W / 2, D / 2, W, D, 1.6, 0x0f7f8c, { y: -1.6 });
-    [[14, 2.5], [15.2, 50.8], [66, 7.6], [66, 35.5]].forEach(([x, z]) => { cy(g, x, z, 2.4, 0.06, 0xd8dee2, { nh: 1, y: 0.02 }); cy(g, x, z, 1.6, 0.08, 0x16242c, { nh: 1, y: 0.03 }); });
-    const dA = ['SCL', 'SDA', 'AREF', 'GND', '13', '12', '~11', '~10', '~9', '8'], dB = ['7', '~6', '~5', '4', '~3', '2', 'TX1', 'RX0'];
-    const pw = ['', 'IOREF', 'RESET', '3.3V', '5V', 'GND', 'GND', 'VIN'], an = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'];
-    printed(K.root, W, D, 16, 0.05, k => {
-      const tr = '#3aa7b3';
-      for (let i = 0; i < 12; i++) k.line([[33 + i * 2.54, 33], [33 + i * 2.54, 25 - (i % 4) * 1.6], [20.5 + i * 3.7, 9.5 + (i % 3)], [20.5 + i * 3.7, 6.5]], 0.3, tr);
-      for (let i = 0; i < 9; i++) k.line([[36 + i * 2.54, 43], [36 + i * 2.54, 45.2], [29.5 + i * 4.1, 47.2], [29.5 + i * 4.1, 48.6]], 0.3, tr);
-      k.line([[12, 14], [18, 14], [18, 17]], 0.3, tr); k.line([[12, 16], [16, 16], [16, 27]], 0.3, tr); k.line([[11.5, 45], [16, 45], [16, 39]], 0.45, tr);
-      dA.forEach((s, i) => k.text(s, 18.8 + i * 2.54, 4.7, 1.45, { up: true, align: 'right' }));
-      dB.forEach((s, i) => k.text(s, 45.2 + i * 2.54, 4.7, 1.45, { up: true, align: 'right' }));
-      pw.forEach((s, i) => k.text(s, 27.9 + i * 2.54, D - 4.7, 1.45, { up: true, align: 'left' }));
-      an.forEach((s, i) => k.text(s, 50.8 + i * 2.54, D - 4.7, 1.45, { up: true, align: 'left' }));
-      k.text('DIGITAL (PWM~)', 42, 12.2, 1.8, { bold: true });
-      k.text('POWER', 36.8, D - 12.4, 1.6, { bold: true }); k.text('ANALOG IN', 57.2, D - 12.4, 1.6, { bold: true });
-      k.text('UNO', 46.5, 23.5, 6.2, { bold: true });
-      k.text('L', 30.2, 13, 1.4); k.text('TX', 30.8, 17, 1.4); k.text('RX', 30.8, 20.5, 1.4); k.text('ON', 60, 14.6, 1.4);
-      k.text('RESET', 6.5, 8.8, 1.3); k.text('ICSP', 59.6, 26, 1.3, { up: true });
-      k.rect(47.5, 38, 38.2, 11.6, '#f1f5f4');
-    });
-    const header = (id: string, x0: number, z: number, names: string[]) => {
-      const hg = K.parts[id] || P(id), n = names.length;
-      bx(hg, x0 + (n - 1) * 1.27, z, n * 2.54, 2.54, 8.5, DARK);
-      names.forEach((nm, i) => { bx(hg, x0 + i * 2.54, z, 1.15, 1.15, 0.06, 0x05070a, { y: 8.5, nh: 1 }); if (nm) anchors[nm] = [K.X(x0 + i * 2.54), 8.5, K.Z(z)]; });
-    };
-    UNO_HEADERS.forEach(h => header(h.id, h.x0, h.z, h.names));   // the same numbers the table layout and its tests use
-    g = P('usb'); bx(g, 4, 14, 16, 12, 10.8, METAL); bx(g, -4.06, 14, 0.2, 8.6, 7.4, 0x1a1f26, { y: 1.7, nh: 1 }); bx(g, -3.9, 14, 0.6, 5.6, 2.8, 0xf2f2f2, { y: 4, nh: 1 });
-    g = P('jack'); bx(g, 4.5, 45.5, 14, 9, 10.8, DARK); cy(g, -2.6, 45.5, 3.2, 0.3, 0x05070a, { ax: 'x', y: 5.6, nh: 1 }); cy(g, -2.3, 45.5, 0.9, 0.5, METAL, { ax: 'x', y: 5.6, nh: 1 });
-    g = P('mcu'); bx(g, 47.5, 38, 37, 9.8, 2.4, 0x343a42); bx(g, 47.5, 38, 35.6, 7.2, 3.1, 0x1b1e23, { y: 2.4 }); cy(g, 31.2, 38, 1, 0.06, 0x4a515a, { y: 5.5, nh: 1 });
-    for (let i = 0; i < 14; i++) { bx(g, 31 + i * 2.54, 33.6, 0.9, 0.5, 2.6, METAL, { y: 1.4, nh: 1 }); bx(g, 31 + i * 2.54, 42.4, 0.9, 0.5, 2.6, METAL, { y: 1.4, nh: 1 }); }
-    g = P('usbchip'); bx(g, 21, 17, 6, 6, 1.1, 0x1b1e23);
-    g = P('crystal'); { const m = cy(g, 15, 27, 1.9, 3.4, 0xd5d9dd); m.scale.x = m.userData.hull.scale.x = 2.8; }
-    g = P('reset'); bx(g, 6.5, 3.8, 6, 6, 2.2, METAL); cy(g, 6.5, 3.8, 1.7, 1.5, 0xe2572b, { y: 2.2 });
-    g = P('regulator'); bx(g, 13.5, 36, 6.5, 6.5, 1.8, 0x1b1e23); bx(g, 9.4, 36, 2.6, 5, 0.9, METAL);
-    g = P('leds');
-    const L = bx(g, 27.4, 13, 1.8, 1, 0.8, 0x7a5a1c, { nh: 1 });
-    bx(g, 27.4, 17, 1.8, 1, 0.8, 0x8a7a2a, { nh: 1 }); bx(g, 27.4, 20.5, 1.8, 1, 0.8, 0x8a7a2a, { nh: 1 }); bx(g, 60, 17, 1.8, 1, 0.8, 0x52e07a, { nh: 1, glow: 0x18b040 });
-    g = P('icsp'); bx(g, 64, 26, 5.1, 7.7, 2.5, DARK);
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) bx(g, 62.73 + j * 2.54, 23.46 + i * 2.54, 0.64, 0.64, 5.8, GOLD, { y: 2.5, nh: 1 });
-    g = P(null);
-    [[20.5, 44], [20.5, 35.2]].forEach(([x, z]) => { cy(g, x, z, 3.2, 7, 0xcdd2d7); bx(g, x, z - 1.6, 5.2, 2, 0.06, DARK, { y: 7, nh: 1 }); });
-    [[24, 9, 2, 1.2, 0xb08a52], [33, 16, 1.2, 2, 0x1b1e23], [37, 18, 2, 1.2, 0xb08a52], [40, 14.5, 3, 3, 0x1b1e23], [27, 27, 2, 1.2, 0xb08a52], [24, 30, 1.2, 2, 0x1b1e23], [54, 18, 2, 1.2, 0xb08a52], [26, 23.5, 3.4, 2.6, 0x1b1e23], [11, 21.5, 1.2, 2, 0xb08a52]].forEach(([x, z, w, d, c]) => bx(g, x, z, w, d, 0.9, c, { nh: 1 }));
-    H('usb', 4, 14, 12); H('jack', 4.5, 45.5, 12); H('mcu', 47.5, 38, 6.5); H('digital', 36, 2.5, 9.5); H('analog', 57.2, D - 2.5, 9.5); H('power', 36.8, D - 2.5, 9.5);
-    H('leds', 27.4, 16.5, 1.5); H('reset', 6.5, 3.8, 4.5); H('crystal', 15, 27, 4); H('usbchip', 21, 17, 1.6); H('regulator', 13.5, 36, 2.4); H('icsp', 64, 26, 9);
-    const setL = (v: number) => { L.material.emissive.setHex(0xffa51a); L.material.emissiveIntensity = v * 1.4; };
-    return { group: K.root, parts: K.parts, hot: K.hot, anchors, W, D, setLed: setL, usbAt: [K.X(-4), 5.5, K.Z(14)], plug: [12, 7.5, 10.5] };
-  }
-
-  /* --- ESP32 DevKit (30 pins, USB on the left) --- */
-  function buildEsp(): BuiltBoard {
-    const W = 52, D = 28, K = kit(W, D), { P, bx, cy, H } = K, x0 = 8.24, zF = 14 - 11.43, zN = 14 + 11.43;
-    let g = P(null);
-    bx(g, W / 2, D / 2, W, D, 1.6, 0x1c2026, { y: -1.6 });
-    [[2.6, 2.6], [2.6, D - 2.6], [W - 2.6, 2.6], [W - 2.6, D - 2.6]].forEach(([x, z]) => { cy(g, x, z, 1.9, 0.06, 0xb9a26a, { nh: 1, y: 0.02 }); cy(g, x, z, 1.3, 0.08, 0x0a0c0f, { nh: 1, y: 0.03 }); });
-    printed(K.root, W, D, 22, 0.05, k => {
-      ESP_FAR.forEach((s, i) => k.text(s.replace('GNDf', 'GND'), x0 + i * 2.54, zF + 1.2, 1.1, { up: true, align: 'right', bold: true }));
-      ESP_NEAR.forEach((s, i) => k.text(s, x0 + i * 2.54, zN - 1.2, 1.1, { up: true, align: 'left', bold: true }));
-      k.text('BOOT', 4.3, 8.3, 1.1, { bold: true }); k.text('EN', 4.3, D - 8.3, 1.1, { bold: true });
-      for (let i = 0; i < 6; i++) k.line([[26.6, 9 + i * 2], [23.5 - i * 0.8, 9 + i * 2], [20 - i * 0.8, 11 + i * 1.2]], 0.22, '#3d4650');
-    });
-    g = P('module'); bx(g, 36.2, 14, 19.5, 16, 0.8, 0x101317); bx(g, 35.5, 14, 16.5, 14.4, 2.4, METAL, { y: 0.8 });
-    printed(g, 16.5, 14.4, 26, 3.26, k => { k.text('ESP32', 8.25, 5.6, 2.6, { bold: true, color: '#39424c' }); k.text('WROOM-32', 8.25, 9, 1.5, { color: '#39424c' }); k.rect(8.25, 7.2, 15.2, 13, '#8f989f'); }, K.X(35.5), K.Z(14));
-    g = P('antenna'); bx(g, 49, 14, 6, 16, 0.8, 0x101317);
-    for (let i = 0; i < 5; i++) bx(g, 49, 8 + i * 3, 4.4, 0.7, 0.14, GOLD, { y: 0.8, nh: 1 });
-    for (let i = 0; i < 4; i++) bx(g, i % 2 ? 50.85 : 47.15, 9.5 + i * 3, 0.7, 3.7, 0.14, GOLD, { y: 0.8, nh: 1 });
-    g = P('usb'); bx(g, 2.4, 14, 6, 7.8, 2.8, METAL); bx(g, -0.66, 14, 0.2, 6.2, 1.4, 0x1a1f26, { y: 0.7, nh: 1 });
-    g = P('boot'); bx(g, 4.4, 4.6, 4, 3.2, 1.5, METAL); cy(g, 4.4, 4.6, 0.95, 0.7, DARK, { y: 1.5, nh: 1 });
-    g = P('en'); bx(g, 4.4, D - 4.6, 4, 3.2, 1.5, METAL); cy(g, 4.4, D - 4.6, 0.95, 0.7, DARK, { y: 1.5, nh: 1 });
-    g = P('usbchip'); bx(g, 13.5, 13.5, 4.4, 4.4, 0.9, 0x2b3038);
-    g = P('regulator'); bx(g, 21, 7.6, 6.3, 3.5, 1.6, 0x2b3038); bx(g, 21, 5.2, 3.2, 1.6, 0.6, METAL, { nh: 1 });
-    g = P('leds'); bx(g, 22.5, 20.5, 1.6, 0.9, 0.7, 0xff6a5c, { nh: 1, glow: 0xd8261a });
-    const L = bx(g, 17.5, 20.5, 1.6, 0.9, 0.7, 0x2c4f7a, { nh: 1 });
-    ([['pinsFar', zF], ['pinsNear', zN]] as [string, number][]).forEach(([id, z]) => {
-      g = P(id);
-      for (let i = 0; i < 15; i++) { cy(g, x0 + i * 2.54, z, 0.8, 0.45, 0xd9dde0, { nh: 1 }); bx(g, x0 + i * 2.54, z, 0.64, 0.64, 6, GOLD, { y: -10.1, nh: 1 }); }
-      bx(g, x0 + 7 * 2.54, z, 38.1, 2.5, 2.5, DARK, { y: -4.1 });
-    });
-    g = P(null);
-    [[9.5, 9, 2, 1.1, 0xb08a52], [9.5, 19, 2, 1.1, 0xb08a52], [17, 8, 1.1, 2, 0x2b3038], [25.5, 20.5, 2.6, 1.4, 0x2b3038], [14, 20, 2, 1.1, 0xb08a52], [26, 12, 1.1, 2, 0xb08a52]].forEach(([x, z, w, d, c]) => bx(g, x, z, w, d, 0.9, c, { nh: 1 }));
-    H('module', 35.5, 14, 3.6); H('antenna', 49.5, 14, 1.2); H('usb', 2.4, 14, 3.2); H('pinsFar', 26, zF, 0.6); H('pinsNear', 26, zN, 0.6);
-    H('boot', 4.4, 4.6, 2.4); H('en', 4.4, D - 4.6, 2.4); H('leds', 20, 20.5, 1); H('usbchip', 13.5, 13.5, 1.2); H('regulator', 21, 7.6, 1.9);
-    const setL = (v: number) => { L.material.emissive.setHex(0x2a8cff); L.material.emissiveIntensity = v * 1.6; };
-    return { group: K.root, parts: K.parts, hot: K.hot, anchors: {}, W, D, setLed: setL, usbAt: [K.X(-0.6), 1.4, K.Z(14)], plug: [9, 4.2, 8.5] };
+  /* --- the boards: ready-made models (src/scene/boardModel.ts), with the bench's own numbers for where the pins are and where the USB cable goes in --- */
+  function placeBoard(): BuiltBoard {
+    const { group, parts, hot, setLed, highlight } = buildBoard(spec.board, model, HILITE), anchors: Record<string, Vec> = {};
+    if (isUno) UNO_HEADERS.forEach(h => h.names.forEach((n, i) => { if (n) anchors[n] = [h.x0 + i * PITCH - UNO_SIZE.w / 2, 8.5, h.z - UNO_SIZE.d / 2]; }));   // the same numbers the table layout and its tests use
+    const usb = new T.Box3().setFromObject(parts.usb), at = usb.getCenter(new T.Vector3());
+    return { group, parts, hot, anchors, setLed, highlight, usbAt: [usb.min.x, usb.max.y / 2, at.z], plug: isUno ? [12, 7.5, 10.5] : [9, 4.2, 8.5] };
   }
 
   /* --- breadboard: rows a to j, a power rail pair on each long side. The bench's own has columns 1 to 30, and a second one is numbered on from there. --- */
@@ -993,16 +901,16 @@ export function buildWorld(spec: WorldSpec, anisotropy: number): World {
   const addHot = (id: string, title: string, pos: T.Vector3, sign?: '+' | '-') => hots.push({ id, title, pos, ...(sign ? { sign } : {}) });
   const isUno = spec.board === 'uno';
   bb = buildBB(); bb.position.set(isUno ? 50 : 0, 0, 0); world.add(bb);
-  const b = isUno ? (uno = buildUno()) : buildEsp();
-  if (isUno) b.group.position.set(bb.position.x + UNO_AT.x, 1.6, UNO_AT.z);
-  else b.group.position.set(colX(4) + b.W / 2 - 8.24, BB_HEIGHT + 4.1, 0);
-  world.add(b.group); cable(b); ink(b.group);
+  const b = placeBoard();
+  if (isUno) { uno = b; b.group.position.set(bb.position.x + UNO_AT.x, 3, UNO_AT.z); }   // the solder joints under it stand on the table
+  else b.group.position.set(colX(4) + 17.76, BB_HEIGHT + 4.1, 0);   // its first pins are 17.76 mm left of its middle
+  world.add(b.group); cable(b);
   // the table: it shows nothing itself, only the soft shadows everything casts on it, warm brown on paper and black on the chalkboard
   const tableShade = new T.ShadowMaterial({ color: 0x3a2c1c, opacity: 0.3 }), table = new T.Mesh(new T.PlaneGeometry(6000, 6000), tableShade);
   table.rotation.x = -Math.PI / 2; table.receiveShadow = true; table.raycast = () => {}; table.userData.nofit = true; world.add(table);
 
   Object.assign(groups, b.parts); devs.builtin = b.setLed;
-  if (spec.parts) for (const id of Object.keys(spec.parts)) { const h = b.hot[id]; if (h) addHot(id, spec.parts[id][0], new T.Vector3(...h).add(b.group.position)); }
+  if (spec.parts) for (const id of Object.keys(spec.parts)) { const h = b.hot[id]; if (h) addHot(id, spec.parts[id][0], h.clone().add(b.group.position)); }
   padPos = new T.Vector3(bb.position.x + PAD_AT.x, 0.8, PAD_AT.z);
   lcdPos = new T.Vector3(bb.position.x + LCD_AT.x, 0, LCD_AT.z);   // their usual places, until a circuit says where there is room
   const boardHots = hots.length;
@@ -1067,7 +975,7 @@ export function buildWorld(spec: WorldSpec, anisotropy: number): World {
     highlight(id) {
       const paint = (hex: number) => lit.forEach(m => { m.color.setHex(hex); inkOf.get(m)?.color.setHex(hex); });   // the outline and the ink lines together
       paint(INK);
-      lit = [];
+      lit = []; b.highlight(id);
       const g = id ? groups[id] : null; if (!g) return;
       g.traverse(o => { const hm: T.MeshBasicMaterial | undefined = o.userData.hm; if (hm && !lit.includes(hm)) lit.push(hm); });
       paint(HILITE);
@@ -1092,7 +1000,7 @@ export function buildWorld(spec: WorldSpec, anisotropy: number): World {
     },
     dispose() {
       world.traverse(o => {
-        if (!(o instanceof T.Mesh)) return;
+        if (!(o instanceof T.Mesh || o instanceof T.LineSegments)) return;
         o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose();
       });
       Object.values(extraBoards).forEach(g => { if (g && !g.parent) free(g); });   // a size built earlier and not on the bench now

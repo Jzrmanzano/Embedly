@@ -1,11 +1,15 @@
 /* The 3D canvas and everything in it. This module and three.js are loaded only when a mission opens, so the home page stays light. */
 import { Canvas } from '@react-three/fiber';
-import { useRef, type RefObject } from 'react';
+import { use, useRef, type RefObject } from 'react';
 import { selectHot } from '../state/actions';
 import { useLab } from '../state/store';
 import { Bench } from './Bench';
+import { loadBoard } from './boardModel';
+
+export { forgetFailedBoards } from './boardModel';
 
 export default function Scene({ labelLayer }: { labelLayer: RefObject<HTMLDivElement | null> }) {
+  const model = use(loadBoard(useLab(s => s.board)));   // waited for here, outside the canvas, so the bench is on screen and measurable when it first frames itself
   const down = useRef([0, 0]);
   return (
     <div style={{ position: 'absolute', inset: 0 }} onPointerDown={e => { down.current = [e.clientX, e.clientY]; }}>
@@ -18,7 +22,7 @@ export default function Scene({ labelLayer }: { labelLayer: RefObject<HTMLDivEle
         style={{ position: 'absolute', inset: 0 }}
         onPointerMissed={e => { if (Math.hypot(e.clientX - down.current[0], e.clientY - down.current[1]) < 5 && !useLab.getState().tool) selectHot(null); }}
       >
-        <Bench labelLayer={labelLayer} />
+        <Bench labelLayer={labelLayer} model={model} />
       </Canvas>
     </div>
   );

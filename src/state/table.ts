@@ -17,7 +17,7 @@ export const RAILZ: Record<string, number> = { 'T+': -23.5, 'T-': -20.96, 'B-': 
 
 /** The middle of the Uno, which lies on the table to the left of the breadboard. The ESP32 sits on the breadboard itself. */
 export const UNO_AT = { x: -100, z: 0 };
-const UNO_SIZE = { w: 68.6, d: 53.4 };
+export const UNO_SIZE = { w: 68.6, d: 53.4 };
 /** The Uno's headers, in millimetres from the board's back-left corner: where each starts, how far in from the back edge, and its pins in order ("" for one with no pin).
     The digital header, with the GND beside pin 13, runs along the far edge; the power and analog headers along the near edge. The 3D Uno is built from these. */
 export const UNO_HEADERS: { id: string; x0: number; z: number; names: string[] }[] = [

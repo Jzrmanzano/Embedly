@@ -184,8 +184,8 @@ export function openFromHash() {
     set({ page: 'guide', guide: route.chapter, help: false, asking: null, tool: null, pending: null, point: null, drag: null });
     return;
   }
-  if (route.page === 'boards') {   // so is the board comparison, and it leaves the bench the same way
-    set({ page: 'boards', help: false, asking: null, tool: null, pending: null, point: null, drag: null });
+  if (route.page === 'boards' || route.page === 'pi') {   // so are the board comparison and the Raspberry Pi lesson, and they leave the bench the same way
+    set({ page: route.page, help: false, asking: null, tool: null, pending: null, point: null, drag: null });
     return;
   }
   let board = was.board, mission = was.mission;   // the home page keeps the last mission, so the guide can still lead back to it
@@ -197,7 +197,7 @@ export function openFromHash() {
       mission = 0;
       history.replaceState(null, '', `#${board}-${list[0].id}`);
     }
-    if ((was.page === 'guide' || was.page === 'boards') && was.labSeen && board === was.board && mission === was.mission) {   // back from the guide or the boards to the same mission: everything is as it was left
+    if ((was.page === 'guide' || was.page === 'boards' || was.page === 'pi') && was.labSeen && board === was.board && mission === was.mission) {   // back from the guide or the boards to the same mission: everything is as it was left
       set({ page: 'lab' });
       if (was.page === 'guide') focusToggle('guide');
       return;
